@@ -1835,9 +1835,12 @@ function p1EnhanceChrome() {
   bell.title = "Centre de notifications et actualités";
   bell.setAttribute("aria-label",
    "Centre de notifications, " + unread + " non lue(s)");
+  /* Correctif urgent badges : un seul compteur (urgences non
+     lues + décisions attendues, déjà fusionnés par la
+     secrétaire), jamais doublé, affichage plafonné. */
   bell.innerHTML = "🔔" + (unread
-   ? `<span class="p1-count">${unread > 99 ? "99+" : unread}</span>`
-   : "") + (pending ? " ⏳" + pending : "");
+   ? `<span class="p1-count">${unread > 30 ? "30+" : unread}</span>`
+   : "");
   hud.prepend(bell);
  }
  const catBtn = document.querySelector(
@@ -1848,7 +1851,7 @@ function p1EnhanceChrome() {
   badge.textContent = unread > 99 ? "99+" : unread;
   catBtn.appendChild(badge);
  }
- document.querySelectorAll("button[onclick]").forEach(btn => {
+ document.querySelectorAll(".ui-tray button[onclick]").forEach(btn => {
   if (btn.getAttribute("onclick") === "go('centre')" &&
       unread && !btn.querySelector(".p1-count")) {
    const badge = document.createElement("span");
@@ -1856,7 +1859,7 @@ function p1EnhanceChrome() {
    badge.style.cssText = "background:var(--red);color:#fff;" +
     "border-radius:999px;padding:0 6px;font-weight:900;" +
     "font-size:11px;margin-left:6px";
-   badge.textContent = unread > 99 ? "99+" : unread;
+   badge.textContent = unread > 30 ? "30+" : unread;
    btn.appendChild(badge);
   }
  });

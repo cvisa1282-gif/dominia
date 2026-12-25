@@ -325,6 +325,17 @@ function stabDaily() {
   const buckets = S.digest.filter(b => b.day === day - 1 ||
    b.day === day);
   const causes = buckets.flatMap(b => b.examples).slice(0, 3);
+  /* Correctif urgent « chiffres qui sautent » : une grosse
+     variation a toujours une cause lisible dans le registre,
+     même quand elle vient du bilan hebdomadaire (ventes,
+     salaires, charges) plutôt que d'un événement. */
+  if (Math.abs(delta) >= 50000 && !causes.length) {
+   causes.push((day - 1) % 7 === 0
+    ? "Bilan hebdomadaire : ventes, salaires et charges de " +
+      "tes entreprises (détail dans Finances et Économie)."
+    : "Revenus et charges du jour de tes entreprises et " +
+      "systèmes (détail dans Finances et Économie).");
+  }
   S.ledger.unshift({ day, delta, cash: Math.round(g.cash),
    causes });
   S.ledger = S.ledger.slice(0, 45);
@@ -519,12 +530,12 @@ function stabSecretaryHtml() {
   <b>${money(S.rules.threshold)}</b> dans les domaines autorisés.</p>
   <div class="grid">
    ${block("Décisions pour toi", week.pending, "Importantes seulement", week.pending ? "gold" : "green")}
-   ${block("Regroupés aujourd'hui", today.total, "Micro-événements résumés", "blue")}
+   ${block("Regroupés pour toi", S.stats.grouped, "Micro-événements résumés au total, compteur stable", "blue")}
    ${block("Décidées sans toi (7 j)", week.auto, "Journal ci-dessous", "green")}
    ${block("Trésorerie (7 j)", (week.cashDelta >= 0 ? "+" : "") + money(week.cashDelta), "Causes dans le résumé", week.cashDelta >= 0 ? "green" : "red")}
   </div>
-  <p><b>Résumé du jour :</b> ${today.total} micro-événement(s)
-  regroupés${today.parts.length ? " (" + today.parts.join(" · ") + ")" : ""}.
+  <p><b>Résumé des 7 derniers jours :</b> ${week.total} micro-événement(s)
+  regroupés${week.parts.length ? " (" + week.parts.join(" · ") + ")" : ""}.
   ${lastLedger ? "Trésorerie : " + (lastLedger.delta >= 0 ? "+" : "") +
    money(lastLedger.delta) + " sur le dernier jour" +
    (lastLedger.causes.length ? ", causes journalisées : " +

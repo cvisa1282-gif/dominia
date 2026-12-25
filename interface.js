@@ -14,6 +14,17 @@
 */
 
 let uiCssDone = false;
+/* Correctif urgent navigation (11 h 17/11 h 21) : la catégorie
+   choisie par Samuel en haut est COLLANT entre les ticks. Avant,
+   popUiEnhance réinitialisait la catégorie à chaque rendu (chaque
+   seconde) sur celle de l'écran courant : taper « Ville » depuis
+   l'Accueil revenait à Accueil au tick suivant, et toutes les
+   options du haut semblaient cassées. Maintenant : la catégorie
+   ne se resynchronise qu'au changement d'écran, et un choix
+   manuel n'est jamais écrasé par un rendu de tick. */
+let uiLastPage = null;
+let uiManualCategory = null;
+let uiManualCategoryPage = null;
 const uiPrevPopInjectCss = popInjectCss;
 
 function uiMoneyCompact(n){
@@ -48,7 +59,7 @@ function uiInjectCss(){
   position:sticky;top:0;z-index:40;height:var(--ui-banner-h);
   max-height:var(--ui-banner-h);overflow:hidden;
   display:grid;align-items:center;column-gap:10px;row-gap:3px;
-  grid-template-columns:minmax(104px,1.15fr) minmax(88px,1fr) auto;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) auto;
   grid-template-rows:42px 26px;
   padding:5px 12px 6px;
   background:linear-gradient(180deg,#0e1c33f5,#0a1526f2);
@@ -63,7 +74,7 @@ function uiInjectCss(){
  header.ui-banner .ui-save{color:#7fe8c8;font-size:10px}
  header.ui-banner .ui-speed{display:flex;gap:5px;flex-wrap:nowrap}
  header.ui-banner .ui-speed button{
-  width:44px;min-width:44px;height:44px;min-height:44px;padding:0;
+  width:38px;min-width:38px;height:42px;min-height:42px;padding:0;
   border-radius:12px;font-size:15px;background:#16263f;color:var(--text);
   border:1px solid var(--line)}
  header.ui-banner .ui-speed button.ui-active{
@@ -136,6 +147,49 @@ function uiInjectCss(){
  @media(prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
  }
+
+
+ /* Correctif urgent mise en page qui bouge + chiffres qui
+    sautent : hauteurs réservées, chiffres tabulaires (même
+    largeur), rien n'apparaît en poussant le reste. */
+ html{scrollbar-gutter:stable}
+ header.ui-banner,.ui-topnav,.ui-tray,.ui-cats,.pop-hud,
+ .content .big,.content button{font-variant-numeric:tabular-nums}
+ .ui-topnav{min-height:104px}
+ .ui-cats button{height:48px}
+ .ui-tray{min-height:50px;align-items:center}
+ header.ui-banner .pop-hud{min-height:26px}
+ header.ui-banner .pop-pill{height:26px;line-height:24px;
+  display:inline-flex;align-items:center}
+ header.ui-banner .p1-bell{min-width:44px}
+ .content h1{min-height:1.15em}
+ .content .big{min-height:1.2em}
+ .content .notice{min-height:52px}
+ .content summary{min-height:44px;display:flex;align-items:center}
+ /* Correctif urgent 11 h 17 : aucun chevauchement, aucun texte
+    écrasé sur téléphone. Tout peut rétrécir, rien ne déborde
+    sur le voisin ; les rangées défilent horizontalement. */
+ header.ui-banner>*{min-width:0;overflow:hidden}
+ header.ui-banner .pop-hud{overflow-x:auto;overflow-y:hidden}
+ header.ui-banner .pop-pill{flex:0 0 auto;max-width:46vw;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ header.ui-banner .p1-bell{flex:0 0 auto;white-space:nowrap}
+ .ui-cats button{min-width:0;overflow:hidden}
+ .ui-cats button .ui-ico{flex:0 0 auto}
+ .ui-tray button{flex:0 0 auto;white-space:nowrap}
+ .content h1,.content h2,.content h3{overflow-wrap:break-word}
+ .content .card,.content .hero,.content .notice{min-width:0;
+  overflow-wrap:break-word}
+ .content summary{overflow-wrap:break-word;line-height:1.35}
+ .content button{max-width:100%;overflow-wrap:break-word}
+ .content .big{overflow-wrap:break-word}
+ @media(max-width:420px){
+  header.ui-banner{column-gap:6px;padding:5px 8px 6px}
+  header.ui-banner strong{font-size:14px}
+  header.ui-banner .ui-date strong{font-size:12px}
+  header.ui-banner .ui-speed button{width:34px;min-width:34px}
+  .ui-cats button{font-size:10px}
+ }
  `;
  document.head.appendChild(style);
 }
@@ -154,18 +208,119 @@ function uiTrayHtml(catId){
   </button>`).join("");
 }
 
+function uiChooseCategory(catId){
+ /* Choix manuel de Samuel : il tient jusqu'à la prochaine
+    navigation vers un autre écran, ticks ou pas. */
+ uiManualCategory=catId;
+ uiManualCategoryPage=page;
+ popSelectCategory(catId);
+}
+window.uiChooseCategory=uiChooseCategory;
+
 popSelectCategory=function(catId){
+ /* Appels programmatiques des rendus de packs à chaque tick :
+    ils ne doivent jamais écraser le choix manuel de Samuel
+    tant qu'il est sur le même écran. */
+ if(uiManualCategory&&page===uiManualCategoryPage&&
+    catId!==uiManualCategory){
+  catId=uiManualCategory;
+ }
  popUiCategory=catId;
  document.querySelectorAll(".ui-cats button").forEach(b=>{
   b.classList.toggle("active",b.dataset.cat===catId);
  });
  const tray=document.getElementById("uiTray");
  if(tray){
-  tray.innerHTML=uiTrayHtml(catId);
-  const active=tray.querySelector("button.active");
-  if(active)active.scrollIntoView({block:"nearest",inline:"center"});
+  /* Correctif urgent : même catégorie = rangée inchangée.
+     Reconstruire les boutons à chaque tick faisait scintiller
+     les libellés et avalait les taps. On ne touche qu'à
+     l'onglet actif, et on ne défile que sur vrai changement. */
+  const cat=POP_CATEGORIES.find(c=>c[0]===catId)||POP_CATEGORIES[0];
+  const current=[...tray.querySelectorAll("button")].map(b=>
+   (b.getAttribute("onclick")||"").match(/go\('([^']+)'\)/)?.[1]);
+  const sameTray=current.length===cat[3].length&&
+   current.every((id,i)=>id===cat[3][i]);
+  if(sameTray){
+   tray.querySelectorAll("button").forEach(b=>{
+    b.classList.toggle("active",
+     b.getAttribute("onclick")==="go('"+page+"')");
+   });
+  }else{
+   tray.innerHTML=uiTrayHtml(catId);
+   const active=tray.querySelector("button.active");
+   if(active)active.scrollIntoView({block:"nearest",inline:"center"});
+  }
  }
 };
+
+
+/* ---------- Compteur doux : les chiffres défilent ---------- */
+const uiCounters = new Map();
+function uiReducedMotion(){
+ try{
+  return window.matchMedia &&
+   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ }catch(e){ return false; }
+}
+function uiAnimateNumber(key, elOrResolver, target, format){
+ /* Le rendu différentiel réutilise les anciens nœuds : on
+    résout l'élément vivant à chaque image, jamais un nœud
+    détaché. */
+ const resolve=()=>typeof elOrResolver==="function"?
+  elOrResolver():elOrResolver;
+ const el=resolve();
+ if(!el||!Number.isFinite(target))return;
+ let state=uiCounters.get(key);
+ if(!state){
+  state={displayed:target,target:target,raf:0};
+  uiCounters.set(key,state);
+  el.textContent=format(target);
+  return;
+ }
+ state.target=target;
+ if(uiReducedMotion()||typeof requestAnimationFrame!=="function"){
+  state.displayed=target;
+  el.textContent=format(target);
+  return;
+ }
+ if(state.raf)cancelAnimationFrame(state.raf);
+ const from=state.displayed;
+ const start=performance.now();
+ const duration=700;
+ const step=(now)=>{
+  const t=Math.min(1,(now-start)/duration);
+  const eased=1-Math.pow(1-t,3);
+  state.displayed=from+(state.target-from)*eased;
+  const live=resolve();
+  if(live&&live.isConnected)live.textContent=format(state.displayed);
+  if(t<1){state.raf=requestAnimationFrame(step);}
+  else{state.displayed=state.target;state.raf=0;
+   const end=resolve();
+   if(end&&end.isConnected)end.textContent=format(state.target);}
+ };
+ /* Valeur intermédiaire immédiate : jamais de saut brutal. */
+ el.textContent=format(from);
+ state.raf=requestAnimationFrame(step);
+}
+function uiAnimateBigNumbers(content){
+ if(!content)return;
+ content.querySelectorAll(".big").forEach((el,i)=>{
+  const raw=(el.textContent||"").trim();
+  const m=raw.replace(/[\u202f\u00a0]/g," ")
+   .match(/^(-?[0-9][0-9 ]*(?:,[0-9]+)?)(.*)$/);
+  if(!m)return;
+  const target=Number(m[1].replace(/ /g,"").replace(",","."));
+  if(!Number.isFinite(target))return;
+  const suffix=m[2]||"";
+  const label=el.parentElement?
+   (el.parentElement.querySelector("small")||{}).textContent||"":"";
+  const index=i;
+  uiAnimateNumber("big|"+page+"|"+i+"|"+label,
+   ()=>document.querySelectorAll(".content .big")[index],
+   target,v=>Math.round(v).toLocaleString("fr-FR")+suffix);
+ });
+}
+window.uiAnimateNumber=uiAnimateNumber;
 
 function uiEnhanceHeader(header){
  const blocks=[...header.children].filter(el=>el.tagName==="DIV");
@@ -179,8 +334,11 @@ function uiEnhanceHeader(header){
   const exact=money(g.cash);
   moneyEl.title="Trésorerie exacte : "+exact;
   moneyEl.setAttribute("aria-label","Trésorerie exacte : "+exact);
-  moneyEl.innerHTML=esc(uiMoneyCompact(g.cash))+
+  moneyEl.innerHTML=`<span class="ui-cash-count">${esc(uiMoneyCompact(g.cash))}</span>`+
    `<span class="ui-sr-only"> (${esc(exact)})</span>`;
+  uiAnimateNumber("cash",
+   ()=>document.querySelector(".ui-cash-count"),
+   g.cash,v=>uiMoneyCompact(v));
  }
 
  const smalls=dateBlock.querySelectorAll("small");
@@ -222,8 +380,7 @@ function uiEnhanceHeader(header){
    `<span class="pop-pill" title="Habitants autonomes">🏘️ ${P.count.toLocaleString("fr-FR")}</span>`+
    `<span class="pop-pill" title="Bonheur">😊 ${Math.round(g.happiness)} %</span>`+
    `<span class="pop-pill" title="Réputation">⭐ ${Math.round(g.reputation)}</span>`+
-   (P.demands.length?
-    `<span class="pop-pill ui-demand" title="Demandes des habitants">📣 ${P.demands.length}</span>`:"");
+   `<span class="pop-pill ui-demand" title="Demandes des habitants" ${P.demands.length?"":'style="visibility:hidden"'}>📣 ${P.demands.length||0}</span>`;
   header.appendChild(hud);
  }
  if(plusDay&&plusDay.parentElement!==hud){
@@ -246,7 +403,7 @@ function uiEnhanceTopNav(header){
   `<div class="ui-cats">`+
   POP_CATEGORIES.map(([id,icon,label])=>`
    <button data-cat="${id}" class="${popUiCategory===id?"active":""}"
-    onclick="popSelectCategory('${id}')" aria-label="Catégorie ${label}">
+    onclick="uiChooseCategory('${id}')" aria-label="Catégorie ${label}">
     <span class="ui-ico">${icon}</span>${label}
     ${id==="ville"&&demands?`<span class="ui-badge">${demands}</span>`:""}
    </button>`).join("")+
@@ -258,7 +415,15 @@ popUiEnhance=function(){
  if(!g)return;
  uiInjectCss();
  popEnsure();
- popUiCategory=popCategoryOf(page);
+ if(page!==uiLastPage){
+  /* Vraie navigation : la catégorie suit l'écran, une fois. */
+  uiLastPage=page;
+  uiManualCategory=null;
+  uiManualCategoryPage=null;
+  popUiCategory=popCategoryOf(page);
+ }else if(uiManualCategory){
+  popUiCategory=uiManualCategory;
+ }
 
  /* Titres de catégories dans le menu latéral (ordinateur). */
  const nav=document.querySelector("aside nav");
@@ -290,6 +455,7 @@ popUiEnhance=function(){
   content.appendChild(safe);
  }
 
+ uiAnimateBigNumbers(content);
  /* Panneau autonomie aussi dans l'onglet Citoyens. */
  if(page==="citizens"&&content&&!content.querySelector(".pop-panel")){
   const div=document.createElement("div");

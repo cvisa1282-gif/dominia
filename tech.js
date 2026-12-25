@@ -9,7 +9,7 @@
   2. Temps jour par jour, automatique et continu : 1 jour de jeu
      chaque seconde réelle en vitesse normale, démarrage
      automatique à l'ouverture, aucune pause automatique, et
-     progression hors ligne à la réouverture (plafond 365 jours,
+     progression hors ligne à la réouverture (1 jour par minute réelle, plafond 365 jours, pertes plafonnées,
      résumé « Pendant ton absence », pas de décès pendant l'absence).
      La simulation hebdomadaire existante tourne toujours, au début
      de chaque nouvelle semaine (tous les 7 jours).
@@ -25,6 +25,12 @@
 
 const TECH_DAY_MS = 1000;
 const TECH_OFFLINE_CAP_DAYS = 365;
+/* Correctif urgent 11 h 17 : l'absence ne simule plus 1 jour par
+   seconde réelle (6 minutes d'absence = 365 jours et une
+   trésorerie ruinée). Rythme d'absence : 1 jour de jeu par minute
+   réelle, plafond 365 jours, et pertes plafonnées (voir
+   techOfflineProgress) : le monde vit sans ruiner Samuel. */
+const TECH_OFFLINE_MS_PER_DAY = 60000;
 const TECH_PUBLISH_FEE = 50000;
 
 const TECH_SPECIALTIES = {
@@ -131,34 +137,110 @@ function techOfflineProgress(){
  const T=techEnsure();
  const last=T.lastSavedReal||(g.world&&g.world.lastSaved)||0;
  if(!last)return null;
+ /* Une absence déjà traitée ne se rejoue jamais : le résumé
+    s'affiche une seule fois, OK le ferme définitivement. */
+ if(T.offlineProcessedFor===last)return null;
  const elapsedMs=Date.now()-last;
- if(elapsedMs<10000)return null;
- const rawDays=Math.floor(elapsedMs/TECH_DAY_MS);
+ if(elapsedMs<TECH_OFFLINE_MS_PER_DAY)return null;
+ const rawDays=Math.floor(elapsedMs/TECH_OFFLINE_MS_PER_DAY);
  if(rawDays<1)return null;
  const days=Math.min(rawDays,TECH_OFFLINE_CAP_DAYS);
+ T.offlineProcessedFor=last;
  const cashBefore=g.cash;
- const newsBefore=g.news.length;
+ const nationCashBefore=(g.nation&&Number.isFinite(g.nation.cash))?
+  g.nation.cash:null;
+ const reputationBefore=g.reputation;
+ const happinessBefore=g.happiness;
+ const notifBefore=(g.pack1&&Array.isArray(g.pack1.notifs)&&
+  g.pack1.notifs.length)?g.pack1.notifs[0].id:0;
+ const digestBefore=(g.pack2&&g.pack2.secretary&&
+  Array.isArray(g.pack2.secretary.digest))?
+  g.pack2.secretary.digest.reduce((sum,b)=>sum+(b.count||0),0):0;
  globalThis.__dominiaOffline=true;
  try{
   for(let i=0;i<days;i++)techSimulateDay();
  }finally{
   globalThis.__dominiaOffline=false;
  }
+ /* Plafond de pertes pendant l'absence : les équipes de Samuel
+    mettent les activités coûteuses en veille plutôt que de le
+    ruiner. Perte maximale : 10 % de la trésorerie de départ
+    (minimum 50 000 F de marge), jamais de trésorerie négative
+    créée par l'absence, jamais d'aggravation si elle l'était
+    déjà. Le montant protégé est journalisé, pas caché. */
+ const lossCap=Math.max(50000,Math.abs(cashBefore)*0.10);
+ const cashFloor=cashBefore>=0?Math.max(0,cashBefore-lossCap):cashBefore;
+ let protectedAmount=0;
+ if(g.cash<cashFloor){
+  protectedAmount=Math.round(cashFloor-g.cash);
+  g.cash=cashFloor;
+ }
+ if(nationCashBefore!==null&&g.nation){
+  const nationFloor=nationCashBefore>=0?
+   Math.max(0,nationCashBefore-Math.max(50000,nationCashBefore*0.10)):
+   nationCashBefore;
+  if(g.nation.cash<nationFloor)g.nation.cash=nationFloor;
+ }
+ /* Réputation et bonheur ne s'effondrent pas pendant l'absence. */
+ if(Number.isFinite(reputationBefore)){
+  g.reputation=Math.max(g.reputation,reputationBefore-10);
+ }
+ if(Number.isFinite(happinessBefore)){
+  g.happiness=Math.max(g.happiness,happinessBefore-10);
+ }
  const delta=Math.round(g.cash-cashBefore);
- const events=Math.max(0,g.news.length-newsBefore);
+ const newNotifs=(g.pack1&&Array.isArray(g.pack1.notifs))?
+  g.pack1.notifs.filter(n=>n.id>notifBefore).length:0;
+ const digestAfter=(g.pack2&&g.pack2.secretary&&
+  Array.isArray(g.pack2.secretary.digest))?
+  g.pack2.secretary.digest.reduce((sum,b)=>sum+(b.count||0),0):0;
+ const events=newNotifs+Math.max(0,digestAfter-digestBefore);
  const capped=rawDays>TECH_OFFLINE_CAP_DAYS;
  const summary="🌙 Pendant ton absence : "+days+" jour(s) de jeu écoulés"+
   (capped?" (plafond de "+TECH_OFFLINE_CAP_DAYS+" jours atteint, le reste n'a pas été simulé)":"")+
   " · Trésorerie "+(delta>=0?"+":"")+money(delta)+
-  " · "+events+" événement(s) dans les actualités."+
+  (protectedAmount>0?
+   " · Tes équipes ont mis les activités coûteuses en veille : "+
+   money(protectedAmount)+" de pertes évitées, ta trésorerie est protégée.":"")+
+  " · "+events+" événement(s) résumé(s) par ta secrétaire au centre."+
   " Ton personnage ne peut pas mourir pendant ton absence.";
  T.offlineSummary=summary;
+ T.lastSavedReal=Date.now();
  log(summary);
+ save();
  return summary;
 }
 
+/* Réparation unique de l'ancien bug d'absence (11 h 17) : si le
+   résumé d'absence encore affiché annonce une perte qui a mis la
+   trésorerie en négatif, on rend la part qui a créé ce négatif.
+   Une seule fois, journalisé, jamais en silence. */
+function techRepairOfflineDamage(){
+ const T=techEnsure();
+ if(T.offlineRepaired||!T.offlineSummary||g.cash>=0)return false;
+ const m=String(T.offlineSummary).replace(/[\u202f\u00a0]/g," ")
+  .match(/Trésorerie\s*(-?[0-9][0-9 ]*)\s*F/);
+ if(!m)return false;
+ const delta=Number(m[1].replace(/ /g,""));
+ if(!Number.isFinite(delta)||delta>=0)return false;
+ const restore=Math.min(-delta,-g.cash);
+ if(restore<=0)return false;
+ T.offlineRepaired=true;
+ g.cash+=restore;
+ log("🛠️ Réparation du bug d'absence : "+money(restore)+
+  " rendus à ta trésorerie (la simulation d'absence ne doit "+
+  "jamais te ruiner). Ta secrétaire a journalisé la correction.");
+ save();
+ return true;
+}
+
 function techDismissOffline(){
- techEnsure().offlineSummary=null;
+ const T=techEnsure();
+ T.offlineSummary=null;
+ /* Fermeture définitive et immédiate, avant même le rendu :
+    la bannière ne revient ni au tick suivant ni après navigation. */
+ const banner=document.getElementById("techOfflineBanner");
+ if(banner)banner.remove();
  save();
  render();
 }
@@ -621,6 +703,7 @@ bootWorld=function(){
  techPrevBootWorld();
  if(!g)return;
  const T=techEnsure();
+ try{techRepairOfflineDamage();}catch(e){}
  techOfflineProgress();
  speed=T.paused?0:1;
  techLastTickReal=Date.now();

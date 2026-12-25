@@ -117,6 +117,14 @@ function ongFindEquivalent(tap) {
         ongNormalizeLabel(tap.label) &&
        !el.disabled) return el;
   }
+  /* Dernier repli (correctif urgent : TOUS les boutons doivent
+     fonctionner pendant les ticks) : même code d'action = même
+     action, même si le libellé a changé entre le toucher et le
+     relâchement (montant, badge, compte à rebours). */
+  for (const el of candidates) {
+   if (el.getAttribute("onclick") === tap.code &&
+       !el.disabled) return el;
+  }
  }
  return null;
 }
