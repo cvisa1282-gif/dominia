@@ -1809,7 +1809,7 @@ render = function () {
     pages[i] && pages[i][0] === "missions");
   });
   if (typeof popSelectCategory === "function") {
-   try { popSelectCategory("plus"); } catch (e) {}
+   try { popSelectCategory("accueil"); } catch (e) {}
   }
  }
  /* Pastille discrète dans la bannière : missions + événement. */

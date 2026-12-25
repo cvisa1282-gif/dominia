@@ -1824,45 +1824,24 @@ function p1DeepAiHtml() {
 function p1EnhanceChrome() {
  if (!g) return;
  p1InjectCss();
- const unread = p1Unread();
+ /* Coquille définitive : UN seul badge dans tout le jeu, sur la
+    cloche de l'en-tête, pour les vraies décisions en attente.
+    Aucun badge sur les catégories ni sur les sous-onglets. */
  const pending = p1Pending();
- const hud = document.querySelector("header .pop-hud");
- if (hud && !document.getElementById("p1Bell")) {
+ const header = document.querySelector("header");
+ if (header && !document.getElementById("p1Bell")) {
   const bell = document.createElement("button");
   bell.id = "p1Bell";
   bell.className = "p1-bell";
   bell.setAttribute("onclick", "go('centre')");
   bell.title = "Centre de notifications et actualités";
   bell.setAttribute("aria-label",
-   "Centre de notifications, " + unread + " non lue(s)");
-  /* Correctif urgent badges : un seul compteur (urgences non
-     lues + décisions attendues, déjà fusionnés par la
-     secrétaire), jamais doublé, affichage plafonné. */
-  bell.innerHTML = "🔔" + (unread
-   ? `<span class="p1-count">${unread > 30 ? "30+" : unread}</span>`
+   "Centre de notifications, " + pending + " décision(s) en attente");
+  bell.innerHTML = "🔔" + (pending
+   ? `<span class="p1-count">${pending > 30 ? "30+" : pending}</span>`
    : "");
-  hud.prepend(bell);
+  header.appendChild(bell);
  }
- const catBtn = document.querySelector(
-  '.ui-cats button[data-cat="accueil"]');
- if (catBtn && unread && !catBtn.querySelector(".ui-badge")) {
-  const badge = document.createElement("span");
-  badge.className = "ui-badge";
-  badge.textContent = unread > 99 ? "99+" : unread;
-  catBtn.appendChild(badge);
- }
- document.querySelectorAll(".ui-tray button[onclick]").forEach(btn => {
-  if (btn.getAttribute("onclick") === "go('centre')" &&
-      unread && !btn.querySelector(".p1-count")) {
-   const badge = document.createElement("span");
-   badge.className = "p1-count";
-   badge.style.cssText = "background:var(--red);color:#fff;" +
-    "border-radius:999px;padding:0 6px;font-weight:900;" +
-    "font-size:11px;margin-left:6px";
-   badge.textContent = unread > 30 ? "30+" : unread;
-   btn.appendChild(badge);
-  }
- });
 }
 
 /* ---------- Intégration au moteur ---------- */

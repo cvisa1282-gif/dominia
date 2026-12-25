@@ -45,7 +45,7 @@ function uiInjectCss(){
  const style=document.createElement("style");
  style.id="uiInterfaceCss";
  style.textContent=`
- :root{--ui-banner-h:78px;--ui-nav-h:88px}
+ :root{--ui-banner-h:58px;--ui-nav-h:158px}
  body{background:
   radial-gradient(900px 480px at 85% -10%,#17365e55,transparent 60%),
   radial-gradient(700px 420px at -10% 0,#0f3d3a44,transparent 55%),
@@ -59,8 +59,8 @@ function uiInjectCss(){
   position:sticky;top:0;z-index:40;height:var(--ui-banner-h);
   max-height:var(--ui-banner-h);overflow:hidden;
   display:grid;align-items:center;column-gap:10px;row-gap:3px;
-  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) auto;
-  grid-template-rows:42px 26px;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) auto auto;
+  grid-template-rows:46px;
   padding:5px 12px 6px;
   background:linear-gradient(180deg,#0e1c33f5,#0a1526f2);
   border-bottom:1px solid #2b4666;
@@ -72,7 +72,14 @@ function uiInjectCss(){
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  header.ui-banner .ui-date strong{font-size:13.5px;color:var(--text)}
  header.ui-banner .ui-save{color:#7fe8c8;font-size:10px}
- header.ui-banner .ui-speed{display:flex;gap:5px;flex-wrap:nowrap}
+ header.ui-banner .ui-speed{display:flex;gap:4px;flex-wrap:nowrap;align-items:center}
+ header.ui-banner .p1-bell{position:relative;flex:0 0 auto;width:42px;
+  min-width:42px;height:42px;min-height:42px;padding:0;border-radius:12px;
+  font-size:17px;background:#16263f;color:var(--text);
+  border:1px solid var(--line)}
+ header.ui-banner .p1-bell .p1-count{position:absolute;top:-6px;right:-6px;
+  background:var(--red);color:#fff;border-radius:999px;font-size:10px;
+  min-width:18px;height:18px;line-height:18px;padding:0 4px;font-weight:900}
  header.ui-banner .ui-speed button{
   width:38px;min-width:38px;height:42px;min-height:42px;padding:0;
   border-radius:12px;font-size:15px;background:#16263f;color:var(--text);
@@ -80,10 +87,7 @@ function uiInjectCss(){
  header.ui-banner .ui-speed button.ui-active{
   background:linear-gradient(180deg,#3ce8b4,#1fb98c);color:#06231b;
   border-color:#57f0c2}
- header.ui-banner .pop-hud{
-  grid-column:1/-1;display:flex;gap:6px;flex-wrap:nowrap;
-  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
-  align-items:center;padding:0;width:auto}
+ header.ui-banner .pop-hud{display:none!important}
  header.ui-banner .pop-hud::-webkit-scrollbar{display:none}
  header.ui-banner .pop-pill{flex:0 0 auto;padding:3px 9px;
   font-size:11px;line-height:18px;background:#13233c;
@@ -91,8 +95,8 @@ function uiInjectCss(){
  header.ui-banner .pop-pill.ui-demand{
   background:#3a2a16;border-color:#8a6425;color:#ffd98a}
  header.ui-banner .ui-plus-day{
-  flex:0 0 auto;min-height:26px;height:26px;padding:0 10px;
-  border-radius:999px;font-size:11px}
+  flex:0 0 auto;width:42px;min-width:42px;min-height:42px;height:42px;
+  padding:0;border-radius:12px;font-size:12px;font-weight:800}
  /* ----- Navigation principale EN HAUT ----- */
  .ui-topnav{display:none}
  @media(max-width:800px){
@@ -113,15 +117,13 @@ function uiInjectCss(){
   .ui-cats button.active{
    background:linear-gradient(180deg,#17463f,#12332f);color:var(--green);
    border-color:#2b6b5c}
-  .ui-badge{position:absolute;top:2px;right:calc(50% - 19px);
-   background:var(--red);color:#fff;border-radius:999px;font-size:10px;
-   min-width:17px;height:17px;line-height:17px;padding:0 4px;font-weight:900}
-  .ui-tray{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;
-   padding:6px 1px 1px;-webkit-overflow-scrolling:touch}
-  .ui-tray::-webkit-scrollbar{display:none}
-  .ui-tray button{flex:0 0 auto;min-height:38px;padding:7px 12px;
-   border-radius:999px;background:#14243e;color:var(--text);
-   border:1px solid #2a4262;font-size:12.5px;white-space:nowrap}
+  .ui-badge{display:none!important}
+  .ui-tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+   gap:6px;padding:6px 0 1px;overflow:visible}
+  .ui-tray button{min-width:0;height:44px;min-height:44px;padding:4px 3px;
+   border-radius:12px;background:#14243e;color:var(--text);
+   border:1px solid #2a4262;font-size:11.5px;line-height:1.15;
+   white-space:normal;overflow-wrap:break-word}
   .ui-tray button.active{
    background:linear-gradient(180deg,#3ce8b4,#1fb98c);color:#06231b;
    border-color:#57f0c2}
@@ -155,18 +157,21 @@ function uiInjectCss(){
  html{scrollbar-gutter:stable}
  header.ui-banner,.ui-topnav,.ui-tray,.ui-cats,.pop-hud,
  .content .big,.content button{font-variant-numeric:tabular-nums}
- .ui-topnav{min-height:104px}
+ .ui-topnav{min-height:158px}
  .ui-cats button{height:48px}
- .ui-tray{min-height:50px;align-items:center}
- header.ui-banner .pop-hud{min-height:26px}
- header.ui-banner .pop-pill{height:26px;line-height:24px;
-  display:inline-flex;align-items:center}
- header.ui-banner .p1-bell{min-width:44px}
+ .ui-tray{min-height:94px;align-content:start}
+ .ui-tray[data-count="1"],.ui-tray[data-count="2"],
+ .ui-tray[data-count="3"],.ui-tray[data-count="4"]{min-height:44px}
  .content h1{min-height:1.15em}
  .content .big{min-height:1.2em}
  .content .notice{min-height:52px}
  .content summary{min-height:44px;display:flex;align-items:center}
 
+ .ui-home-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;margin:12px 0}
+ .ui-home-stats .card{padding:10px 6px;text-align:center;min-width:0}
+ .ui-home-stats .big{font-size:17px}
+ @media(max-width:420px){.ui-home-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
  /* Choix Samuel n°2 : actualités/messages dans leur propre
     cadre à hauteur fixe, défilement interne, ne poussent plus
     jamais le reste de l'écran. */
@@ -189,13 +194,9 @@ function uiInjectCss(){
     écrasé sur téléphone. Tout peut rétrécir, rien ne déborde
     sur le voisin ; les rangées défilent horizontalement. */
  header.ui-banner>*{min-width:0;overflow:hidden}
- header.ui-banner .pop-hud{overflow-x:auto;overflow-y:hidden}
- header.ui-banner .pop-pill{flex:0 0 auto;max-width:46vw;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- header.ui-banner .p1-bell{flex:0 0 auto;white-space:nowrap}
+ header.ui-banner .p1-bell{overflow:visible;white-space:nowrap}
  .ui-cats button{min-width:0;overflow:hidden}
  .ui-cats button .ui-ico{flex:0 0 auto}
- .ui-tray button{flex:0 0 auto;white-space:nowrap}
  .content h1,.content h2,.content h3{overflow-wrap:break-word}
  .content .card,.content .hero,.content .notice{min-width:0;
   overflow-wrap:break-word}
@@ -206,7 +207,10 @@ function uiInjectCss(){
   header.ui-banner{column-gap:6px;padding:5px 8px 6px}
   header.ui-banner strong{font-size:14px}
   header.ui-banner .ui-date strong{font-size:12px}
-  header.ui-banner .ui-speed button{width:34px;min-width:34px}
+  header.ui-banner .ui-speed button{width:31px;min-width:31px}
+  header.ui-banner .ui-plus-day{width:36px;min-width:36px;font-size:11px}
+  header.ui-banner .p1-bell{width:36px;min-width:36px}
+  .ui-tray button{font-size:10.5px}
   .ui-cats button{font-size:10px}
  }
  `;
@@ -237,6 +241,9 @@ function uiChooseCategory(catId){
 window.uiChooseCategory=uiChooseCategory;
 
 popSelectCategory=function(catId){
+ /* Catégorie inconnue (ancien code) : retomber sur celle de
+    l'écran courant, jamais sur un onglet fantôme. */
+ if(!POP_CATEGORIES.some(c=>c[0]===catId))catId=popCategoryOf(page);
  /* Appels programmatiques des rendus de packs à chaque tick :
     ils ne doivent jamais écraser le choix manuel de Samuel
     tant qu'il est sur le même écran. */
@@ -259,6 +266,7 @@ popSelectCategory=function(catId){
    (b.getAttribute("onclick")||"").match(/go\('([^']+)'\)/)?.[1]);
   const sameTray=current.length===cat[3].length&&
    current.every((id,i)=>id===cat[3][i]);
+  tray.dataset.count=String(cat[3].length);
   if(sameTray){
    tray.querySelectorAll("button").forEach(b=>{
     b.classList.toggle("active",
@@ -266,8 +274,7 @@ popSelectCategory=function(catId){
    });
   }else{
    tray.innerHTML=uiTrayHtml(catId);
-   const active=tray.querySelector("button.active");
-   if(active)active.scrollIntoView({block:"nearest",inline:"center"});
+   tray.dataset.count=String(cat[3].length);
   }
  }
 };
@@ -390,30 +397,23 @@ function uiEnhanceHeader(header){
   }
  });
 
- let hud=header.querySelector(".pop-hud");
- if(!hud){
-  const P=g.population;
-  hud=document.createElement("div");
-  hud.className="pop-hud";
-  hud.innerHTML=
-   `<span class="pop-pill" title="Habitants autonomes">🏘️ ${P.count.toLocaleString("fr-FR")}</span>`+
-   `<span class="pop-pill" title="Bonheur">😊 ${Math.round(g.happiness)} %</span>`+
-   `<span class="pop-pill" title="Réputation">⭐ ${Math.round(g.reputation)}</span>`+
-   `<span class="pop-pill ui-demand" title="Demandes des habitants" ${P.demands.length?"":'style="visibility:hidden"'}>📣 ${P.demands.length||0}</span>`;
-  header.appendChild(hud);
- }
- if(plusDay&&plusDay.parentElement!==hud){
-  plusDay.textContent="+ 1 jour";
+ /* Coquille définitive : aucune pastille dans l'en-tête.
+    Habitants, bonheur, réputation et demandes vivent dans
+    une carte de l'écran Accueil (voir popUiEnhance). */
+ const hud=header.querySelector(".pop-hud");
+ if(hud)hud.remove();
+ if(plusDay){
+  plusDay.textContent="+1 j";
   plusDay.className="ui-plus-day";
   plusDay.title="Avancer d'un jour tout de suite";
-  hud.appendChild(plusDay);
+  plusDay.setAttribute("aria-label","Avancer d'un jour tout de suite");
+  if(plusDay.parentElement!==speedBlock)speedBlock.appendChild(plusDay);
  }
 }
 
 function uiEnhanceTopNav(header){
  const main=header.parentElement;
  if(!main||document.getElementById("uiTopNav"))return;
- const demands=g.population.demands.length;
  const nav=document.createElement("div");
  nav.id="uiTopNav";
  nav.className="ui-topnav";
@@ -424,9 +424,8 @@ function uiEnhanceTopNav(header){
    <button data-cat="${id}" class="${popUiCategory===id?"active":""}"
     onclick="uiChooseCategory('${id}')" aria-label="Catégorie ${label}">
     <span class="ui-ico">${icon}</span>${label}
-    ${id==="ville"&&demands?`<span class="ui-badge">${demands}</span>`:""}
    </button>`).join("")+
-  `</div><div class="ui-tray" id="uiTray">${uiTrayHtml(popUiCategory)}</div>`;
+  `</div><div class="ui-tray" id="uiTray" data-count="${(POP_CATEGORIES.find(c=>c[0]===popUiCategory)||POP_CATEGORIES[0])[3].length}">${uiTrayHtml(popUiCategory)}</div>`;
  header.insertAdjacentElement("afterend",nav);
 }
 
@@ -493,6 +492,19 @@ popUiEnhance=function(){
      "ui-news-fixed-page");
    }
   }
+ }
+ /* Pastilles secondaires : carte Accueil, plus jamais l'en-tête. */
+ if(page==="home"&&content&&!document.getElementById("uiHomeStats")){
+  const P=g.population;
+  const stats=document.createElement("div");
+  stats.id="uiHomeStats";
+  stats.className="ui-home-stats";
+  stats.innerHTML=
+   `<div class="card"><small>🏘️ Habitants</small><div class="big">${P.count.toLocaleString("fr-FR")}</div></div>`+
+   `<div class="card"><small>😊 Bonheur</small><div class="big">${Math.round(g.happiness)} %</div></div>`+
+   `<div class="card"><small>⭐ Réputation</small><div class="big">${Math.round(g.reputation)}</div></div>`+
+   `<div class="card"><small>📣 Demandes</small><div class="big">${P.demands.length||0}</div></div>`;
+  content.appendChild(stats);
  }
  uiAnimateBigNumbers(content);
  /* Panneau autonomie aussi dans l'onglet Citoyens. */

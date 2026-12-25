@@ -546,7 +546,6 @@ function popUiEnhance(){
    <button data-cat="${id}" class="${popUiCategory===id?"active":""}"
     onclick="popSelectCategory('${id}')">
     <span class="pop-ico">${icon}</span>${label}
-    ${id==="ville"&&demands?`<span class="pop-badge">${demands}</span>`:""}
    </button>`).join("");
   layout.appendChild(tray);
   layout.appendChild(bar);
