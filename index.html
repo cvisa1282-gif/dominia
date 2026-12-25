@@ -1561,17 +1561,32 @@ function settingsView(){
 }
 
 function exportGame(){
- const file=new Blob([JSON.stringify(g,null,2)],{
-  type:"application/json"
- });
- const url=URL.createObjectURL(file);
- const a=document.createElement("a");
- a.href=url;
- a.download="dominia-semaine-"+g.week+".json";
- document.body.appendChild(a);
- a.click();
- a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+ try{
+  const text=JSON.stringify(g,null,2);
+  const a=document.createElement("a");
+  a.download="dominia-semaine-"+g.week+".json";
+  if(window.URL&&typeof URL.createObjectURL==="function"){
+   const url=URL.createObjectURL(new Blob([text],{
+    type:"application/json"
+   }));
+   a.href=url;
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }else{
+   /* Repli pour les navigateurs sans createObjectURL. */
+   a.href="data:application/json;charset=utf-8,"+
+    encodeURIComponent(text);
+   document.body.appendChild(a);
+   a.click();
+   a.remove();
+  }
+  notify("📤 Sauvegarde exportée en fichier JSON.");
+ }catch(e){
+  notify("Export impossible sur ce navigateur : utilise "+
+   "l'export par texte dans les paramètres.",true);
+ }
 }
 
 function validSave(d){
@@ -1743,6 +1758,7 @@ function runTests(){
 <script src="societe.js"></script>
 <script src="puissance.js"></script>
 <script src="onglets.js"></script>
+<script src="etat.js"></script>
 
 <script>
 bootWorld();

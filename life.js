@@ -585,7 +585,7 @@ function lifeDiplomacyView(){
  </div>
  <div class="card">
   <h3>Choisir un pays</h3>
-  <select onchange="lifeSelectedCountry=this.value;render()">
+  <select id="lifeCountrySelect" onchange="lifeSelectedCountry=this.value;render()">
    ${sorted.filter(x=>x.code!=="TG").map(x=>`
     <option value="${x.code}" ${x.code===lifeSelectedCountry?"selected":""}>
      ${esc(countryName(x.code))}

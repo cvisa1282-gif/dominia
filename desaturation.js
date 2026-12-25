@@ -64,8 +64,27 @@ function desatBlockTitle(block) {
  return title ? title.slice(0, 60) : "Voir plus de détails";
 }
 
-function desatFoldBlock(block, summaryText) {
- const key = page + "|" + summaryText;
+/* Clé d'état stable (audit 2026-12-25) : les chiffres et
+   parenthèses des titres changent à chaque tick, et les index
+   de blocs glissent quand un bloc conditionnel apparaît. La clé
+   ne garde que le titre normalisé et son rang parmi les titres
+   identiques de l'écran. */
+function desatStableKey(kind, title, seen) {
+ const norm = String(title || "")
+  .replace(/\([^)]*\)/g, " ")
+  .replace(/[0-9][0-9\s.,]*/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .toLowerCase()
+  .slice(0, 80);
+ const id = kind + "|" + norm;
+ const occurrence = seen[id] || 0;
+ seen[id] = occurrence + 1;
+ return page + "|" + id + "|" + occurrence;
+}
+
+function desatFoldBlock(block, summaryText, seen) {
+ const key = desatStableKey("fold", summaryText, seen);
  const details = document.createElement("details");
  details.className = "desat-fold";
  details.dataset.desatKey = key;
@@ -103,7 +122,11 @@ function desatLimitChildren(container, selector, limit, key, label) {
  btn.textContent = expanded
   ? "▲ Voir moins"
   : "▼ " + label + " (" + (items.length - limit) + " de plus)";
- btn.setAttribute("onclick", "desatToggleMore('" + key + "')");
+ /* Échapper l'apostrophe : des titres comme « Journal de
+    l'économie » cassaient le gestionnaire en ligne. */
+ btn.setAttribute("onclick",
+  "desatToggleMore('" + key.replace(/\\/g, "\\\\")
+   .replace(/'/g, "\\'") + "')");
  container.appendChild(btn);
 }
 
@@ -121,6 +144,7 @@ function desatEnhance() {
  const blocks = [...content.querySelectorAll(
   ":scope > .card, :scope > .grid, :scope > .hero")];
  const keep = DESAT_KEEP_VISIBLE[page] ?? DESAT_DEFAULT_KEEP;
+ const seen = Object.create(null);
  let visible = 0;
 
  for (const block of blocks) {
@@ -131,25 +155,27 @@ function desatEnhance() {
   if (isClassicForm) {
    desatFoldBlock(block,
     "📋 Formulaire complet (optionnel) — l'assistant guidé " +
-    "ci-dessus fait la même chose, une question à la fois");
+    "ci-dessus fait la même chose, une question à la fois", seen);
    continue;
   }
   if (block.querySelector("canvas")) { visible++; continue; }
   visible++;
-  if (visible > keep) desatFoldBlock(block, desatBlockTitle(block));
+  if (visible > keep) {
+   desatFoldBlock(block, desatBlockTitle(block), seen);
+  }
  }
 
  /* Grilles longues : 4 cartes visibles, le reste à la demande. */
- content.querySelectorAll(".grid").forEach((grid, gi) => {
+ content.querySelectorAll(".grid").forEach((grid) => {
   const first = grid.querySelector(":scope > .card h3");
-  const key = page + "|grid" + gi + "|" +
-   (first ? first.textContent.trim().slice(0, 30) : "");
+  const key = desatStableKey("grid",
+   first ? first.textContent : "", seen);
   desatLimitChildren(grid, ".card", DESAT_GRID_LIMIT, key, "Voir plus");
  });
 
  /* Listes longues (journaux, actualités) : 5 lignes visibles. */
- content.querySelectorAll(".card").forEach((card, ci) => {
-  const key = page + "|items" + ci + "|" + desatBlockTitle(card);
+ content.querySelectorAll(".card").forEach((card) => {
+  const key = desatStableKey("items", desatBlockTitle(card), seen);
   desatLimitChildren(card, ".item", DESAT_ITEM_LIMIT, key,
    "Voir plus d'événements");
  });

@@ -85,6 +85,16 @@ function ongContainerOf(btn) {
  return null;
 }
 
+function ongNormalizeLabel(text) {
+ /* Les chiffres des libellés changent à chaque tick, ex.
+    « Toutes les valeurs cotées (20) » ou un montant. */
+ return String(text || "")
+  .replace(/[0-9][0-9\s.,]*/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .toLowerCase();
+}
+
 function ongFindEquivalent(tap) {
  const scopes = [];
  if (tap.container) {
@@ -98,6 +108,13 @@ function ongFindEquivalent(tap) {
   for (const el of candidates) {
    if (el.getAttribute("onclick") === tap.code &&
        (el.textContent || "").trim() === tap.label &&
+       !el.disabled) return el;
+  }
+  /* Repli : même action, libellé identique aux chiffres près. */
+  for (const el of candidates) {
+   if (el.getAttribute("onclick") === tap.code &&
+       ongNormalizeLabel(el.textContent) ===
+        ongNormalizeLabel(tap.label) &&
        !el.disabled) return el;
   }
  }
