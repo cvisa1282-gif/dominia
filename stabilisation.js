@@ -314,6 +314,65 @@ function stabSummaryText(S, fromDay, toDay) {
  return { total, parts, auto, cashDelta, pending,
   examples: buckets.flatMap(b => b.examples).slice(0, 5) };
 }
+
+/* Plafond DUR de décisions en attente (12 h 39) : Samuel ne doit
+   jamais voir 30 décisions. Au-delà de 8, la secrétaire tranche
+   les mineures auto-autorisées et fait expirer les plus anciennes
+   restantes, avec journal et résumé. Les 8 plus récentes/importantes
+   restent pour Samuel. */
+const STAB_PENDING_MAX = 8;
+function stabCapPending(S, day) {
+ if (!g.pack1 || !Array.isArray(g.pack1.notifs)) return 0;
+ let pendings = g.pack1.notifs.filter(n => n.action &&
+  n.action.status === "pending");
+ let handled = 0;
+ /* Plus anciennes d'abord (notifs stockées récentes en tête). */
+ for (const n of [...pendings].reverse()) {
+  if (pendings.length <= STAB_PENDING_MAX) break;
+  let result = null, expired = false;
+  if (stabCanAuto(n.domain, n.action)) {
+   try {
+    result = String(n.action.kind).startsWith("p2-")
+     ? p2ExecuteAction(n.action, true)
+     : p1ExecuteAction(n.action, true);
+    if (/insuffisante|Échec/.test(result)) result = null;
+   } catch (e) { result = null; }
+  }
+  if (!result) {
+   expired = true;
+   result = "Décision périmée regroupée par la secrétaire " +
+    "(trop de décisions en attente) : sans effet, " +
+    "Samuel n'a rien perdu.";
+  }
+  n.action.status = expired ? "expired" : "done";
+  n.action.bySecretary = true;
+  n.read = true;
+  S.journal.unshift({ id: S.nextJournalId++, day,
+   domain: n.domain, label: n.action.label || String(n.text).slice(0, 120),
+   result, cost: expired ? 0 : Math.abs(stabNum(
+    n.action.payload && n.action.payload.cost)),
+   kind: n.action.kind, undone: false, failed: false, expired });
+  stabDigestAdd(S, n.domain,
+   (expired ? "Décision périmée regroupée : " :
+    "Décision tranchée par la secrétaire : ") + n.text, day);
+  S.stats.autoDecided++;
+  pendings = pendings.filter(x => x !== n);
+  handled++;
+ }
+ S.journal = S.journal.slice(0, 100);
+ /* Urgences non lues : même plafond, regroupées au-delà de 8. */
+ const urgents = g.pack1.notifs.filter(n =>
+  n.urgent && !n.read && !(n.action && n.action.status === "pending"));
+ for (const n of [...urgents].reverse()) {
+  if (g.pack1.notifs.filter(x => x.urgent && !x.read &&
+      !(x.action && x.action.status === "pending")).length <= 8) break;
+  n.read = true;
+  stabDigestAdd(S, n.domain, "Urgence regroupée : " + n.text, day);
+  handled++;
+ }
+ return handled;
+}
+
 function stabDaily() {
  if (!g) return;
  const S = stabEnsure();
@@ -374,33 +433,7 @@ function stabDaily() {
       "Urgence ancienne regroupée : " + n.text, day);
     }
    }
-   let pendings = g.pack1.notifs.filter(n => n.action &&
-    n.action.status === "pending");
-   if (pendings.length > 8) {
-    for (const n of [...pendings].reverse()) {
-     if (pendings.length <= 8) break;
-     if (stabCanAuto(n.domain, n.action)) {
-      try {
-       const result = String(n.action.kind).startsWith("p2-")
-        ? p2ExecuteAction(n.action, true)
-        : p1ExecuteAction(n.action, true);
-       if (!/insuffisante/.test(result)) {
-        n.action.status = "done";
-        n.action.bySecretary = true;
-        n.read = true;
-        S.journal.unshift({ id: S.nextJournalId++, day,
-         domain: n.domain, label: n.action.label, result,
-         cost: Math.abs(stabNum(n.action.payload &&
-          n.action.payload.cost)), kind: n.action.kind,
-         undone: false, failed: false });
-        S.stats.autoDecided++;
-        pendings = pendings.filter(x => x !== n);
-       }
-      } catch (e) { /* on laisse à Samuel */ }
-     }
-    }
-    S.journal = S.journal.slice(0, 100);
-   }
+   stabCapPending(S, day);
   }
  } catch (e) { /* jamais bloquer le jeu */ }
 }
@@ -728,10 +761,30 @@ render = function () {
  const app = document.getElementById("app");
  const oldChildren = app ? [...app.childNodes] : null;
  const scrollY = window.scrollY || 0;
+ const pageBefore = (typeof page !== "undefined") ? page : null;
+ /* Plafond décisions AVANT le rendu : le badge cloche affiché
+    reflète déjà le plafond, jamais un ancien 30 figé. */
+ try {
+  if (g) {
+   const S1 = stabEnsure();
+   if (g.pack1 && Array.isArray(g.pack1.notifs) &&
+       g.pack1.notifs.filter(n => n.action &&
+        n.action.status === "pending").length > STAB_PENDING_MAX) {
+    stabCapPending(S1, stabDay());
+   }
+  }
+ } catch (e) { /* jamais bloquer le jeu */ }
  stabPrevRender();
  try {
   if (g) {
-   stabEnsure();
+   const S0 = stabEnsure();
+   /* Flood existant (ex. 30 décisions) nettoyé dès l'affichage,
+      pas seulement au prochain jour. */
+   if (g.pack1 && Array.isArray(g.pack1.notifs) &&
+       g.pack1.notifs.filter(n => n.action &&
+        n.action.status === "pending").length > STAB_PENDING_MAX) {
+    stabCapPending(S0, stabDay());
+   }
    stabInjectCss();
    /* Secrétaire en porte d'entrée du centre, avant la liste. */
    if (page === "centre") {
@@ -775,11 +828,15 @@ render = function () {
     renders: stabRenderStats.renders + 1,
     lastMs: Math.round(((typeof performance !== "undefined" &&
      performance.now) ? performance.now() : Date.now()) - started) });
-   if (scrollY && Math.abs((window.scrollY || 0) - scrollY) > 2 &&
-       document.activeElement &&
-       !["INPUT", "SELECT", "TEXTAREA"].includes(
-        document.activeElement.tagName)) {
-    /* Le scroll ne saute pas pendant les ticks. */
+   /* Scroll vertical de Samuel : JAMAIS annulé par un tick.
+      Si la fusion a fait retomber la page en haut (hauteur
+      transitoire, contenu variable), on restaure sa position
+      au pixel près — sauf vraie navigation (page changée,
+      retour en haut voulu par go()). */
+   const pageAfter = (typeof page !== "undefined") ? page : null;
+   if (scrollY > 0 && pageAfter === pageBefore &&
+       Math.abs((window.scrollY || 0) - scrollY) > 2) {
+    try { window.scrollTo(0, scrollY); } catch (e) { /* idem */ }
    }
   }
  } catch (e) { /* le nouvel écran reste affiché, sans crash */ }

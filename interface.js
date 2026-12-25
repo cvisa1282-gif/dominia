@@ -59,7 +59,7 @@ function uiInjectCss(){
   position:sticky;top:0;z-index:40;height:var(--ui-banner-h);
   max-height:var(--ui-banner-h);overflow:hidden;
   display:grid;align-items:center;column-gap:10px;row-gap:3px;
-  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr) auto auto;
+  grid-template-columns:minmax(96px,1fr) auto auto auto;
   grid-template-rows:46px;
   padding:5px 12px 6px;
   background:linear-gradient(180deg,#0e1c33f5,#0a1526f2);
@@ -68,8 +68,9 @@ function uiInjectCss(){
  header.ui-banner>div{min-width:0;line-height:1.15}
  header.ui-banner small{display:block;font-size:10.5px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- header.ui-banner strong{display:block;font-size:16px;line-height:1.15;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ header.ui-banner strong{display:block;font-size:15px;line-height:1.15;
+  white-space:nowrap;overflow:visible;text-overflow:clip;
+  font-variant-numeric:tabular-nums}
  header.ui-banner .ui-date strong{font-size:13.5px;color:var(--text)}
  header.ui-banner .ui-save{color:#7fe8c8;font-size:10px}
  header.ui-banner .ui-speed{display:flex;gap:4px;flex-wrap:nowrap;align-items:center}
@@ -213,6 +214,25 @@ function uiInjectCss(){
   .ui-tray button{font-size:10.5px}
   .ui-cats button{font-size:10px}
  }
+ /* En-tête propre définitif (12 h 39) : argent + date courte +
+    pause/lecture + cloche, RIEN d'autre. Aucun nom d'entreprise,
+    aucun indicateur, aucun bouton long dans l'en-tête. */
+ header.ui-banner .ui-company,header.ui-banner .ui-save,
+ header.ui-banner .ui-plus-day{display:none!important}
+ header.ui-banner .ui-money{min-width:96px}
+ header.ui-banner .ui-date{text-align:center}
+ header.ui-banner .ui-date strong{font-size:12.5px}
+ header.ui-banner .ui-date small{font-size:10px;color:var(--muted)}
+ header.ui-banner .ui-speed button{width:36px;min-width:36px}
+ /* Options fixes quelle que soit la taille des messages :
+    hauteurs réservées pour tout contenu variable qui précède
+    des boutons ; le texte défile dans son cadre, les options
+    ne bougent pas. */
+ .content .notice{height:64px;max-height:64px;overflow-y:auto;
+  overscroll-behavior:contain}
+ .content .hero{min-height:176px}
+ .content .grid .card{min-height:112px}
+ .content .card p{min-height:1.4em}
  `;
  document.head.appendChild(style);
 }
@@ -353,7 +373,10 @@ function uiEnhanceHeader(header){
  if(blocks.length<3)return;
  header.classList.add("ui-banner");
  const [moneyBlock,dateBlock,speedBlock]=blocks;
+ moneyBlock.classList.add("ui-money");
  dateBlock.classList.add("ui-date");
+ const companyEl=moneyBlock.querySelector("small");
+ if(companyEl)companyEl.classList.add("ui-company");
 
  const moneyEl=moneyBlock.querySelector("strong");
  if(moneyEl){
@@ -367,10 +390,16 @@ function uiEnhanceHeader(header){
    g.cash,v=>uiMoneyCompact(v));
  }
 
+ const dateStrong=dateBlock.querySelector("strong");
+ if(dateStrong){
+  const d=new Date(Date.UTC(2026,11,24));
+  d.setUTCDate(d.getUTCDate()+(g.week-1)*7);
+  dateStrong.textContent=d.toLocaleDateString("fr-FR",
+   {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+ }
  const smalls=dateBlock.querySelectorAll("small");
  if(smalls[0]){
-  smalls[0].textContent="Jour "+(g.day||((g.week-1)*7+1))+
-   " · Sem. "+g.week+" · "+(speed?"▶":"⏸");
+  smalls[0].textContent="Jour "+(g.day||((g.week-1)*7+1));
  }
  const indicator=document.getElementById("saveIndicator");
  if(indicator){
@@ -387,7 +416,8 @@ function uiEnhanceHeader(header){
  const buttons=[...speedBlock.querySelectorAll("button")];
  let plusDay=null;
  buttons.forEach((button,i)=>{
-  if(i<3){
+  if(i===2){button.style.display="none";button.classList.add("ui-speed-x3");}
+  else if(i<3){
    button.textContent=labels[i][0];
    button.title=labels[i][1];
    button.setAttribute("aria-label",labels[i][1]);
@@ -504,7 +534,14 @@ popUiEnhance=function(){
    `<div class="card"><small>😊 Bonheur</small><div class="big">${Math.round(g.happiness)} %</div></div>`+
    `<div class="card"><small>⭐ Réputation</small><div class="big">${Math.round(g.reputation)}</div></div>`+
    `<div class="card"><small>📣 Demandes</small><div class="big">${P.demands.length||0}</div></div>`;
+  const tempo=document.createElement("div");
+  tempo.className="row";
+  tempo.style.margin="0 0 12px";
+  tempo.innerHTML=
+   `<button class="secondary" onclick="setSpeed(3)">⏩ Vitesse ×3</button>`+
+   `<button class="secondary" onclick="advanceDay()">+ 1 jour</button>`;
   content.appendChild(stats);
+  content.appendChild(tempo);
  }
  uiAnimateBigNumbers(content);
  /* Panneau autonomie aussi dans l'onglet Citoyens. */

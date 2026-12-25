@@ -1829,7 +1829,16 @@ function p1EnhanceChrome() {
     Aucun badge sur les catégories ni sur les sous-onglets. */
  const pending = p1Pending();
  const header = document.querySelector("header");
- if (header && !document.getElementById("p1Bell")) {
+ const existingBell = document.getElementById("p1Bell");
+ if (existingBell) {
+  /* Badge toujours à jour : après le plafond de la secrétaire,
+     un ancien « 30 » ne doit jamais rester figé. */
+  existingBell.innerHTML = "🔔" + (pending
+   ? `<span class="p1-count">${pending}</span>` : "");
+  existingBell.setAttribute("aria-label",
+   "Centre de notifications, " + pending + " décision(s) en attente");
+ }
+ if (header && !existingBell) {
   const bell = document.createElement("button");
   bell.id = "p1Bell";
   bell.className = "p1-bell";
@@ -1838,7 +1847,7 @@ function p1EnhanceChrome() {
   bell.setAttribute("aria-label",
    "Centre de notifications, " + pending + " décision(s) en attente");
   bell.innerHTML = "🔔" + (pending
-   ? `<span class="p1-count">${pending > 30 ? "30+" : pending}</span>`
+   ? `<span class="p1-count">${pending}</span>`
    : "");
   header.appendChild(bell);
  }
