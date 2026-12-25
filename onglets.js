@@ -198,6 +198,47 @@ function ongCenterActiveTab(tray) {
  tray.scrollLeft = Math.max(0, target);
 }
 
+/* Correctif du 2026-12-25 (vidéo de Samuel, écran Ville) : quand
+   il faisait défiler la rangée de sous-onglets vers la gauche,
+   elle revenait sur l'onglet sélectionné en moins d'une seconde.
+   Cause : les packs rappellent popSelectCategory à chaque tick
+   (chaque seconde) et le wrapper ci-dessous recentrait l'onglet
+   actif à CHAQUE appel. Le geste manuel était annulé par le tick.
+   Correction : recentrage uniquement sur vrai changement de
+   catégorie, jamais pendant ni juste après un défilement manuel ;
+   la rangée reste où Samuel l'a laissée jusqu'à son prochain choix. */
+let ongTrayManualUntil = 0;
+let ongTrayTouching = false;
+
+document.addEventListener("pointerdown", (e) => {
+ if (e.target && e.target.closest &&
+     e.target.closest(".ui-tray")) {
+  ongTrayTouching = true;
+  ongTrayManualUntil = Date.now() + 4000;
+ }
+}, true);
+document.addEventListener("pointerup", () => {
+ if (ongTrayTouching) {
+  ongTrayTouching = false;
+  /* Laisser le temps de choisir après le geste, inertie incluse. */
+  ongTrayManualUntil = Date.now() + 4000;
+ }
+}, true);
+document.addEventListener("pointercancel", () => {
+ ongTrayTouching = false;
+ ongTrayManualUntil = Date.now() + 4000;
+}, true);
+document.addEventListener("scroll", (e) => {
+ if (e.target && e.target.classList &&
+     e.target.classList.contains("ui-tray") && ongTrayTouching) {
+  ongTrayManualUntil = Date.now() + 4000;
+ }
+}, true);
+
+function ongTrayManual() {
+ return ongTrayTouching || Date.now() < ongTrayManualUntil;
+}
+
 const ongPrevRender = render;
 render = function () {
  ongInjectCss();
@@ -209,11 +250,16 @@ render = function () {
   if (!tray) return;
   const category = (typeof popUiCategory !== "undefined")
    ? popUiCategory : null;
-  if (page !== ongLastPage || category !== ongLastCategory) {
-   /* Changement d'écran/catégorie : onglet actif visible, net. */
+  if ((page !== ongLastPage || category !== ongLastCategory) &&
+      !ongTrayManual()) {
+   /* Changement d'écran/catégorie : onglet actif visible, net.
+      Sauf si Samuel vient de faire défiler la rangée lui-même :
+      sa position gagne toujours. */
    ongCenterActiveTab(tray);
-  } else if (savedScroll !== null) {
-   /* Simple tick : la rangée ne bouge pas d'un pixel. */
+  } else if (savedScroll !== null && !ongTrayTouching &&
+             tray !== trayBefore) {
+   /* Rangée reconstruite par le tick : restaurer la position
+      exacte, sans jamais écraser un geste en cours. */
    tray.scrollLeft = savedScroll;
   }
   ongLastPage = page;
@@ -224,10 +270,16 @@ render = function () {
 if (typeof popSelectCategory === "function") {
  const ongPrevSelectCategory = popSelectCategory;
  popSelectCategory = function (catId) {
+  const changed = catId !== ongLastCategory;
   ongPrevSelectCategory(catId);
   try {
-   const tray = document.getElementById("uiTray");
-   if (tray) ongCenterActiveTab(tray);
+   /* Les packs rappellent cette fonction à chaque tick avec la
+      même catégorie : ne recentrer que sur vrai changement, et
+      jamais pendant/après un défilement manuel de Samuel. */
+   if (changed && !ongTrayManual()) {
+    const tray = document.getElementById("uiTray");
+    if (tray) ongCenterActiveTab(tray);
+   }
    ongLastCategory = catId;
   } catch (e) { /* jamais bloquer le jeu */ }
  };
