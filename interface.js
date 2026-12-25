@@ -166,6 +166,25 @@ function uiInjectCss(){
  .content .big{min-height:1.2em}
  .content .notice{min-height:52px}
  .content summary{min-height:44px;display:flex;align-items:center}
+
+ /* Choix Samuel n°2 : actualités/messages dans leur propre
+    cadre à hauteur fixe, défilement interne, ne poussent plus
+    jamais le reste de l'écran. */
+ .ui-news-fixed{height:300px;max-height:300px;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-gutter:stable}
+ .ui-news-fixed-page{height:min(62vh,560px);
+  max-height:min(62vh,560px)}
+ /* Choix Samuel n°8 : confirmation visuelle immédiate du tap. */
+ button,summary{transition:filter .12s ease,transform .12s ease,
+  outline-color .12s ease}
+ button:active,summary:active{filter:brightness(1.3);
+  transform:scale(.98)}
+ .ui-tapped{outline:3px solid var(--green)!important;
+  outline-offset:1px;filter:brightness(1.35)!important;
+  transform:scale(.98)}
+ @media(prefers-reduced-motion:reduce){
+  button:active,summary:active,.ui-tapped{transform:none}
+ }
  /* Correctif urgent 11 h 17 : aucun chevauchement, aucun texte
     écrasé sur téléphone. Tout peut rétrécir, rien ne déborde
     sur le voisin ; les rangées défilent horizontalement. */
@@ -455,6 +474,26 @@ popUiEnhance=function(){
   content.appendChild(safe);
  }
 
+ /* Zone de messages à hauteur fixe (choix n°2). */
+ if(content){
+  content.querySelectorAll(".card").forEach(card=>{
+   const h=card.querySelector("h3");
+   if(h&&/Actualités récentes/.test(h.textContent)){
+    card.classList.add("ui-news-fixed");
+   }
+  });
+  if(page==="news"){
+   const card=content.querySelector(".card");
+   if(card)card.classList.add("ui-news-fixed","ui-news-fixed-page");
+  }
+  if(page==="centre"){
+   const list=content.querySelector(".p1-notif");
+   if(list&&list.parentElement){
+    list.parentElement.classList.add("ui-news-fixed",
+     "ui-news-fixed-page");
+   }
+  }
+ }
  uiAnimateBigNumbers(content);
  /* Panneau autonomie aussi dans l'onglet Citoyens. */
  if(page==="citizens"&&content&&!content.querySelector(".pop-panel")){
@@ -463,3 +502,16 @@ popUiEnhance=function(){
   content.prepend(div.firstElementChild);
  }
 };
+
+/* Confirmation visuelle du tap (choix n°8) : réaction immédiate
+   dès le toucher, avant même le relâchement et le tick suivant. */
+if(!window.__uiTapFeedback){
+ window.__uiTapFeedback=true;
+ document.addEventListener("pointerdown",e=>{
+  const el=e.target&&e.target.closest?
+   e.target.closest("button,summary"):null;
+  if(!el||el.disabled)return;
+  el.classList.add("ui-tapped");
+  setTimeout(()=>{try{el.classList.remove("ui-tapped");}catch(err){}},380);
+ },true);
+}
